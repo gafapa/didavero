@@ -81,7 +81,14 @@ test('programme authoring retrieves subject sources with or without tools and ke
     await storage.actualizarAsignatura(subject.id, { permisos: { fuentes: true } });
     await workflow.researchProgramme(subject.id, project.id);
     assert.equal(launches.at(-1).web, true);
-    assert.equal(launches.at(-1).mcp, undefined);
+    // Research reads official texts literally, but never receives the subject's source folders.
+    if (sourceTools) {
+      const args: string[] = launches.at(-1).mcp.args;
+      assert.equal(args[0], 'synthetic-source-server');
+      assert.ok(args.some(arg => arg.startsWith('--oficial=')));
+      assert.ok(!args.some(arg => /^(asignatura|documento)=/.test(arg)));
+      assert.match(launches.at(-1).prompt, /leer_documento_oficial/);
+    } else assert.equal(launches.at(-1).mcp, undefined);
     assert.doesNotMatch(launches.at(-1).prompt, /SOURCE_ALLOWED_MARKER|SOURCE_PRIVATE_MARKER/);
     await fs.unlink(path.join(sourceDirectory, 'activities.md'));
     await fs.unlink(path.join(sourceDirectory, 'new.md'));

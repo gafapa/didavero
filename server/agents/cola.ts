@@ -56,7 +56,7 @@ export interface PeticionTrabajo {
   mcp?: { comando: string; args: string[]; env?: Record<string, string> };
 }
 
-const HERRAMIENTAS_MCP = ['buscar_en_fuentes', 'listar_fuentes', 'leer_pagina', 'buscar_imagenes', 'guardar_imagen', 'calcular'];
+const HERRAMIENTAS_MCP = ['buscar_en_fuentes', 'listar_fuentes', 'leer_pagina', 'buscar_imagenes', 'guardar_imagen', 'calcular', 'leer_documento_oficial'];
 
 /** Valor de cadena para TOML (comillas literales: sin escapes, válidas para rutas de Windows). */
 const toml = (s: string) => (s.includes("'") ? JSON.stringify(s) : `'${s}'`);

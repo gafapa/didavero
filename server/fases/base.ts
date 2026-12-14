@@ -113,13 +113,18 @@ export class FlujoBase {
     // Calculadora para comprobar ejercicios y datos numéricos (agentes que escriben o revisan contenido)
     const calculo = ['redactor', 'calidad', 'autoevaluacion', 'examinador', 'orquestador', 'fuentes'].includes(l.agente);
     const conIndice = l.fuentes !== false && permisos.fuentes && !!this.dep.mcpFuentes && (await hayIndice(carpetas).catch(() => false));
+    // Literal official text for agents that transcribe or cite norms (curriculum extraction and programme research).
+    const oficial = !!this.dep.mcpFuentes && permisos.busquedaWeb && (l.web ?? AGENTES[l.agente].web) && ['curriculo', 'investigador'].includes(l.agente);
+    const avisoOficial = oficial
+      ? '\n\n## Texto literal de documentos oficiales\nWebFetch resume las páginas y recorta las citas. Para transcribir o citar literalmente una norma, convocatoria o anexo oficial, usa `leer_documento_oficial` con el enlace directo (HTML o PDF): devuelve el texto completo por partes o alrededor de un término. Úsala tras identificar la fuente; no la uses para buscar.'
+      : '';
     const avisoFuentes = conIndice
       ? '\n\n## Material aportado\nEstá indexado. Usa `buscar_en_fuentes`, `listar_fuentes` y `leer_pagina`. Para consultas concretas, recupera solo lo necesario. Si la tarea exige cobertura completa, inventaría y lee todas las partes del ámbito pedido, por bloques; los primeros resultados no acreditan exhaustividad. Cita archivo y página al usar un dato.'
       : '';
     const { sistema, prompt } = construirPrompt(
       this.instrucciones(l.agente),
       { asignatura: l.agente === 'curriculo' || l.publicContext ? { ...asignatura, contexto: '', destinatarios: '', documentos: [], estilo: '' } : asignatura, documento, secciones, seccionActiva: l.seccionActiva },
-      l.tarea + avisoFuentes + textoRestricciones(permisos) + referencia,
+      l.tarea + avisoFuentes + avisoOficial + textoRestricciones(permisos) + referencia,
       l.indicaciones,
       l.agente === 'curriculo' ? 'curriculum'
         : ['investigador', 'arquitecto', 'examinador', 'glosario', 'diagnostico', 'director-visual'].includes(l.agente) ? 'structured' : undefined,
@@ -143,13 +148,14 @@ export class FlujoBase {
       esfuerzo: l.esfuerzo && elegido.esfuerzo ? menorEsfuerzo(l.esfuerzo, elegido.esfuerzo) : elegido.esfuerzo,
       modelo: elegido.modelo,
       mcp:
-        this.dep.mcpFuentes && (conIndice || imagenes || calculo)
+        this.dep.mcpFuentes && (conIndice || imagenes || calculo || oficial)
           ? {
               ...this.dep.mcpFuentes,
               args: [
                 ...this.dep.mcpFuentes.args,
                 ...(imagenes ? ['--imagenes'] : []),
                 ...(calculo ? ['--calculo'] : []),
+                ...(oficial ? [`--oficial=${path.join(dirAsig, '.agentes', 'documentos-oficiales')}`] : []),
                 ...(imagenes && l.guardarImagenes ? [`--recursos=${path.join(cwd, 'recursos')}`] : []),
                 ...(conIndice ? Object.entries(carpetas).map(([k, v]) => `${k}=${v}`) : []),
               ],

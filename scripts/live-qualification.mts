@@ -43,7 +43,10 @@ const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'didavero-live-')), ro
 const storage = new Almacen(root); await storage.iniciar();
 const settings = path.join(directory, 'settings.json');
 await fs.writeFile(settings, JSON.stringify({ carpetaDatos: root, maxSimultaneos: 2, asistenteCompletado: true, motorPorDefecto: engine, modoMotor: engine, perfil: 'equilibrado' }));
-const server = await crearServidor({ archivoAjustes: settings, carpetaDatosPorDefecto: root, dirTrabajos: path.join(directory, 'jobs'),
+// The app's MCP server (sources, calculator, literal official documents), as the desktop app launches it. Build first.
+const mcp = path.resolve('dist', 'mcp-fuentes.cjs');
+await fs.access(mcp).catch(() => { throw new Error('Run npm run build first: dist/mcp-fuentes.cjs is missing.'); });
+const server = await crearServidor({ archivoAjustes: settings, carpetaDatosPorDefecto: root, dirTrabajos: path.join(directory, 'jobs'), mcpFuentes: { comando: process.execPath, args: [mcp] },
   dirBin: path.resolve('resources-bin', process.platform === 'win32' ? 'win' : 'linux'), codexUsageReader: async () => ({ windows: [], updatedAt: 0, unavailable: true }) });
 await fs.mkdir(output, { recursive: true });
 
@@ -65,10 +68,12 @@ async function download(suffix: string, init?: RequestInit) {
   return Buffer.from(await response.arrayBuffer());
 }
 
-/** Wait until every job of the subject has finished; record them all and fail on any error. */
+/** Jobs already recorded by any step: a failure in one step must not be blamed on the next. */
+const recorded = new Set<string>();
+/** Wait until every new job of the subject has finished; record them all and fail on any error. */
 async function settle(step: Step, subjectId: string) {
   const started = Date.now(); let lastProgress = 0;
-  const seen = new Set(step.jobs.map(job => job.id));
+  const seen = recorded;
   while (true) {
     const jobs = (await request<Trabajo[]>('GET', '/api/trabajos')).filter(job => job.asignatura === subjectId && !seen.has(job.id));
     const running = jobs.filter(job => ['en-cola', 'ejecutando'].includes(job.estado));

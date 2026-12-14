@@ -5,6 +5,7 @@
 // Las claves de las colecciones que las piden llegan en APUNTES_CLAVES_IMAGENES (JSON).
 import { buscar, formatear, leerPagina, listar } from './rag';
 import { buscarImagenes, credito, descargarImagen, referenciaApa, type ClavesImagenes } from './imagenesWeb';
+import { officialDocumentPart, readOfficialDocument } from './officialDocuments';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import Algebrite from 'algebrite';
 
@@ -45,7 +46,12 @@ const carpetas: Record<string, string> = {};
 let conImagenes = false;
 let conCalculo = false;
 let dirRecursos: string | undefined; // --recursos=<carpeta>: permite guardar imágenes en el documento
+let dirOficiales: string | undefined; // --oficial=<carpeta>: caché para leer el texto literal de documentos oficiales
 for (const a of process.argv.slice(2)) {
+  if (a.startsWith('--oficial=')) {
+    dirOficiales = a.slice('--oficial='.length);
+    continue;
+  }
   if (a === '--imagenes') conImagenes = true;
   if (a === '--calculo') conCalculo = true;
   if (a.startsWith('--recursos=')) {
@@ -140,7 +146,25 @@ const HERRAMIENTAS_FUENTES = [
   },
 ];
 
+const HERRAMIENTA_OFICIAL = {
+  name: 'leer_documento_oficial',
+  description:
+    'Lee el TEXTO LITERAL completo de una norma, boletín o convocatoria en un dominio oficial (BOE, boletines y portales educativos autonómicos), ' +
+    'en HTML o PDF. Úsala para transcribir o citar literalmente: WebFetch solo devuelve resúmenes. Devuelve el texto por partes de 20000 caracteres ' +
+    '(continúa con «desde») o, con «buscar», hasta cinco fragmentos alrededor de un término con su posición. Usa el enlace directo a la norma o a su PDF.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      url: { type: 'string', description: 'URL HTTPS del documento oficial (página HTML de la norma o PDF)' },
+      buscar: { type: 'string', description: 'Opcional: término para saltar al apartado (p. ej. «Tecnología y Digitalización», «Anexo II», «Criterios de evaluación»)' },
+      desde: { type: 'number', description: 'Opcional: posición desde la que leer (la indican las respuestas anteriores)' },
+    },
+    required: ['url'],
+  },
+};
+
 const HERRAMIENTAS = [
+  ...(dirOficiales ? [HERRAMIENTA_OFICIAL] : []),
   ...(Object.keys(carpetas).length ? HERRAMIENTAS_FUENTES : []),
   ...(conImagenes ? [HERRAMIENTA_IMAGENES] : []),
   ...(conImagenes && dirRecursos ? [HERRAMIENTA_GUARDAR] : []),
@@ -148,6 +172,14 @@ const HERRAMIENTAS = [
 ];
 
 async function llamar(nombre: string, args: Record<string, unknown>): Promise<string> {
+  if (nombre === 'leer_documento_oficial' && dirOficiales) {
+    try {
+      const documento = await readOfficialDocument(String(args.url ?? ''), dirOficiales);
+      return officialDocumentPart(documento, { desde: args.desde === undefined ? undefined : Number(args.desde), buscar: args.buscar === undefined ? undefined : String(args.buscar) });
+    } catch (e) {
+      return `No se pudo leer el documento: ${(e as Error).message}`;
+    }
+  }
   if (nombre === 'calcular') {
     const lista = (Array.isArray(args.expresiones) ? args.expresiones : [args.expresiones ?? args.expresion]).map(String).filter(Boolean).slice(0, 20);
     if (!lista.length) return 'Indica al menos una expresión.';
