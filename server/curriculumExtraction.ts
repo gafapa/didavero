@@ -21,6 +21,7 @@ No consultes los documentos, fuentes privadas ni contexto del centro. El perfil 
 3. TRANSCRIBIR: conserva íntegramente textos, lengua (no traduzcas), códigos, símbolos, negaciones y jerarquía; recompón solo saltos de maquetación. Cada viñeta es un elemento. No resumas ni fabriques textos.
 4. RECONCILIAR: contrasta inventario, elementos, padres y localizaciones sobre lo ya consultado; completa omisiones sin otra búsqueda general.
 
+Clasifica por función: competencias específicas con otro nombre (p. ej. «obxectivos da materia» en Galicia) son specificCompetence; objective solo para objetivos de etapa. Cada criterio cuelga (parentId) de su competencia/RA; si hay varias, la primera es padre y el resto va en links.
 Jerarquías independientes: ${rootKind} → assessmentCriterion; contentBlock → knowledge o subbloques contentBlock. descriptor depende de keyCompetence. Bloques y RA/competencias son raíces independientes. Las correspondencias expresas van en links, sin deducir relaciones temáticas. Tipos: objective, keyCompetence, descriptor, specificCompetence, learningOutcome, assessmentCriterion, contentBlock, knowledge.
 
 Escribe SOLO en \`${output}\` JSON compacto sin sangría, nunca en curriculum/state.json ni otros archivos. No expliques el proceso en tu respuesta. Formato:

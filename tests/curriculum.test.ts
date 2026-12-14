@@ -136,6 +136,11 @@ test('compact extraction restores repeated fields locally without weakening prov
   assert.throws(() => reviewCurriculumExtraction({ ...compact, audit: undefined }, original.profile), /inventario/);
   assert.throws(() => parseCurriculumDraft(compact), /Campo de currículo|Tipo de currículo/);
   assert.ok(curriculumExtractionTask(original.profile, '.agentes/result.json').length < 5200);
+  // Observed in a 2026-12 live run: relations without notes were rejected although the task allows omitting them.
+  if (original.elements.length > 1) {
+    const linked = reviewCurriculumExtraction({ ...compact, links: [{ id: 'r1', fromId: original.elements[0].id, toId: original.elements[1].id, sourceId: original.sources[0].id, locator: 'Synthetic' }] }, original.profile);
+    assert.deepEqual([linked.links[0].notes, linked.links[0].origin], ['', 'official']);
+  }
 });
 
 test('unnumbered content gets local outline labels without changing official codes or snapshots', () => {

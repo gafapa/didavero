@@ -29,6 +29,8 @@ export function reviewCurriculumExtraction(value: unknown, profile: CurriculumPr
       notes: '', reviewed: false, ...element,
       excerpt: element && Object.hasOwn(element, 'excerpt') ? element.excerpt : element?.text,
     })) : input.elements,
+    // The task allows omitting notes everywhere; relations get the same default (a 2026-12 live run omitted it here).
+    links: Array.isArray(input.links) ? input.links.map((link: any) => ({ origin: 'official', notes: '', ...link })) : input.links ?? [],
   });
   if (pendingApplicability) draft.elements.forEach((element) => { element.reviewed = false; });
   const issues = curriculumIssues(draft, { requireReview: false });

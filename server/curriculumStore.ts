@@ -14,8 +14,9 @@ const record = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CurriculumError('Formato de currículo no válido.');
   return value as Record<string, unknown>;
 };
-function string(value: unknown, max = 20000): string {
-  if (typeof value !== 'string' || value.length > max) throw new CurriculumError('Campo de currículo no válido o demasiado largo.');
+/** `field` names the failing field so an agent (or a teacher) can correct exactly that value. */
+function string(value: unknown, max = 20000, field = ''): string {
+  if (typeof value !== 'string' || value.length > max) throw new CurriculumError(`Campo de currículo no válido o demasiado largo${field ? `: ${field}` : ''}${typeof value === 'string' ? ` (${value.length} caracteres; máximo ${max})` : ' (debe ser texto)'}.`);
   return value.trim();
 }
 function list(value: unknown, max: number): unknown[] {
@@ -40,30 +41,30 @@ export function parseCurriculumDraft(value: unknown): CurriculumDraft {
   const input = record(value);
   const profile = record(input.profile);
   const parsedProfile: CurriculumProfile = {
-    stage: string(profile.stage, 80), territory: string(profile.territory, 100), academicYear: string(profile.academicYear, 9),
-    subject: string(profile.subject, 250), course: string(profile.course, 100),
+    stage: string(profile.stage, 80, `profile.stage`), territory: string(profile.territory, 100, `profile.territory`), academicYear: string(profile.academicYear, 9, `profile.academicYear`),
+    subject: string(profile.subject, 250, `profile.subject`), course: string(profile.course, 100, `profile.course`),
     scope: choice(profile.scope, ['course', 'cycle', 'stage', 'module']), model: choice(profile.model, ['general', 'vocational']),
-    qualification: string(profile.qualification, 250), moduleCode: string(profile.moduleCode, 80),
+    qualification: string(profile.qualification, 250, `profile.qualification`), moduleCode: string(profile.moduleCode, 80, `profile.moduleCode`),
   };
-  const sources = list(input.sources, 100).map((value) => {
+  const sources = list(input.sources, 100).map((value, index) => {
     const source = record(value);
-    return { id: id(source.id), title: string(source.title, 1000), url: string(source.url, 3000),
-      origin: choice(source.origin, ['official', 'provided']), filename: string(source.filename, 250),
-      publishedOn: string(source.publishedOn, 10), applicableFrom: string(source.applicableFrom, 100),
-      notes: string(source.notes), reviewed: source.reviewed === true };
+    return { id: id(source.id), title: string(source.title, 1000, `sources[${index}].title`), url: string(source.url, 3000, `sources[${index}].url`),
+      origin: choice(source.origin, ['official', 'provided']), filename: string(source.filename, 250, `sources[${index}].filename`),
+      publishedOn: string(source.publishedOn, 10, `sources[${index}].publishedOn`), applicableFrom: string(source.applicableFrom, 100, `sources[${index}].applicableFrom`),
+      notes: string(source.notes, 20000, `sources[${index}].notes`), reviewed: source.reviewed === true };
   });
-  const elements = list(input.elements, 1500).map((value) => {
+  const elements = list(input.elements, 1500).map((value, index) => {
     const element = record(value);
     return { id: id(element.id), kind: choice(element.kind, Object.keys(CURRICULUM_KINDS) as (keyof typeof CURRICULUM_KINDS)[]),
-      code: string(element.code, 100), text: string(element.text), parentId: string(element.parentId, 80),
-      sourceId: string(element.sourceId, 80), locator: string(element.locator, 1000), excerpt: string(element.excerpt, 40000),
-      notes: string(element.notes), reviewed: element.reviewed === true };
+      code: string(element.code, 100, `elements[${index}].code`), text: string(element.text, 20000, `elements[${index}].text`), parentId: string(element.parentId, 80, `elements[${index}].parentId`),
+      sourceId: string(element.sourceId, 80, `elements[${index}].sourceId`), locator: string(element.locator, 1000, `elements[${index}].locator`), excerpt: string(element.excerpt, 40000, `elements[${index}].excerpt`),
+      notes: string(element.notes, 20000, `elements[${index}].notes`), reviewed: element.reviewed === true };
   });
-  const links = list(input.links, 5000).map((value) => {
+  const links = list(input.links, 5000).map((value, index) => {
     const link = record(value);
-    return { id: id(link.id), fromId: string(link.fromId, 80), toId: string(link.toId, 80),
-      origin: choice(link.origin, ['official', 'teacher']), sourceId: string(link.sourceId, 80),
-      locator: string(link.locator, 1000), notes: string(link.notes) };
+    return { id: id(link.id), fromId: string(link.fromId, 80, `links[${index}].fromId`), toId: string(link.toId, 80, `links[${index}].toId`),
+      origin: choice(link.origin, ['official', 'teacher']), sourceId: string(link.sourceId, 80, `links[${index}].sourceId`),
+      locator: string(link.locator, 1000, `links[${index}].locator`), notes: string(link.notes, 20000, `links[${index}].notes`) };
   });
   unique(sources); unique(elements); unique(links);
   return { profile: parsedProfile, sources, elements, links, completenessReviewed: input.completenessReviewed === true };
