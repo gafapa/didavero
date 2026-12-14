@@ -11,6 +11,7 @@ import { ProgrammeResearchPanel } from './ProgrammeResearchPanel';
 import { ProgrammeUnitEditor, ProgrammeUnitHelp } from './ProgrammeUnitEditor';
 import { ProgrammeSections, ProgrammePlanningInputs } from './ProgrammeSections';
 import { ProgrammePresentationEditor } from './ProgrammePresentationEditor';
+import { ProgrammeMigration } from './ProgrammeMigration';
 
 export function TeachingProgrammeTab({ subjectId, onCurriculum, onCount }: { subjectId: string; onCurriculum: () => void; onCount: (count: number) => void }) {
   const [projects, setProjects] = useState<ProgrammeProjectSummary[]>();
@@ -80,6 +81,7 @@ function ProgrammeEditor({ subjectId, projectId, purpose, onCurriculum }: { subj
   const [generate, setGenerate] = useState(false);
   const [instructions, setInstructions] = useState('');
   const [helpTarget, setHelpTarget] = useState<string | null>(null);
+  const [migrating, setMigrating] = useState(false);
   const recoveryKey = `programme-unsaved:${subjectId}:${projectId}:${purpose}`;
   const jobRef = `${projectId}:${purpose}`;
   const researchRef = `research:${jobRef}`;
@@ -206,7 +208,11 @@ function ProgrammeEditor({ subjectId, projectId, purpose, onCurriculum }: { subj
       </div>
     </div>
     {error && <p role="alert" className="text-sm text-error">{error}</p>}
-    {response.activeVersionId !== curriculum.id && <p className="text-sm text-aviso">Esta programación conserva una versión anterior del currículo. Sus referencias no se han cambiado.</p>}
+    {response.activeVersionId && response.activeVersionId !== curriculum.id && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-aviso/40 p-3 text-sm text-aviso"><p className="flex-1">Esta programación usa una versión anterior del currículo. Sus referencias no cambian hasta que lo decidas.</p><Boton tam="sm" disabled={busy || running || researching} onClick={() => void act(async () => {
+      if (dirty) await save();
+      if (dirtyRef.current) throw new Error('Guarda los cambios antes de cambiar de currículo.');
+      setMigrating(true);
+    })}>Revisar cambio a la versión activa</Boton></div>}
     {lastJob?.estado === 'error' && <p role="status" className="text-sm text-error">La última propuesta no se pudo incorporar. Tu programación guardada se conserva. Consulta el trabajo en el panel de agentes.</p>}
     {lastResearchJob?.estado === 'error' && <p role="status" className="text-sm text-error">La última investigación no se pudo incorporar. Se conserva el informe anterior, si lo había. Consulta el trabajo en el panel de agentes.</p>}
     {!research && <p className="rounded-xl border border-borde bg-panel p-4 text-sm text-texto-2">Añade, si lo necesitas, el contexto del grupo y los requisitos de tu centro o convocatoria. Pulsa Investigar para obtener los apartados; después podrás redactarlos o pedir una propuesta con IA.</p>}
@@ -250,6 +256,7 @@ function ProgrammeEditor({ subjectId, projectId, purpose, onCurriculum }: { subj
         onApply={proposal => void act(async () => { await api.applyProgrammeUnits(subjectId, projectId, purpose, proposal.jobId, revision); await load(true); notify('Propuesta aplicada al borrador. La copia revisada se conserva.', 'ok'); })} />
     </Modal>
     <Modal abierto={generate} onCerrar={() => setGenerate(false)} titulo="Proponer programación con IA" ancho="max-w-2xl" sinCerrar={busy}><div className="space-y-4 pb-5"><p className="text-sm text-texto-2">Se guardarán tus datos de partida y se elaborará una propuesta con el currículo vinculado. La propuesta sustituirá el borrador; la última copia revisada se conserva.</p><p className="text-sm text-texto-2">La petición usa el contexto de la asignatura y esta programación. Evita datos personales del alumnado. No se vuelven a investigar las fuentes del currículo.</p><Campo etiqueta="Indicaciones para esta propuesta (opcional)"><AreaTexto rows={4} value={instructions} onChange={event => setInstructions(event.target.value)} placeholder="Distribución de evaluaciones, recursos disponibles, metodología…" /></Campo>{!draft.totalHours && <p role="alert" className="text-sm text-error">Indica primero las horas del curso en la programación.</p>}{error && <p role="alert" className="text-sm text-error">{error}</p>}<Boton variante="primario" cargando={busy} disabled={!draft.totalHours || running} onClick={() => void act(async () => { const state = await save(); if (state) { if (dirtyRef.current) throw new Error('Guarda los nuevos cambios antes de generar.'); await api.generateProgramme(subjectId, projectId, state.revision, instructions, purpose); setGenerate(false); notify('Propuesta en elaboración. Puedes seguir el trabajo en el panel de agentes.', 'info'); } })}>Guardar y generar propuesta</Boton></div></Modal>
+    <Modal abierto={migrating} onCerrar={() => setMigrating(false)} titulo="Cambiar a la versión activa del currículo" ancho="max-w-3xl">{migrating && response.activeVersionId && <ProgrammeMigration subjectId={subjectId} projectId={projectId} versionId={response.activeVersionId} onCancel={() => setMigrating(false)} onDone={() => { setMigrating(false); void load(true); notify('Programación pasada a la versión activa. La copia anterior está en la papelera.', 'ok'); }} />}</Modal>
     <Modal abierto={preview} onCerrar={() => setPreview(false)} titulo="Vista previa de la programación" ancho="max-w-4xl"><div className="apunte pb-6" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(renderizar(markdown)) }} /></Modal>
   </div>;
 }

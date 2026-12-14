@@ -811,6 +811,16 @@ export async function crearServidor(op: OpcionesServidor) {
     const input = (req.body ?? {}) as { programme: unknown; expectedRevision: number; confirmed?: unknown };
     return (await flujo.programmeStore(subject.id, (req.params as { p: string }).p, parseProgrammePurpose((req.query as { purpose?: string }).purpose))).save(input.programme, input.expectedRevision, { confirmed: input.confirmed });
   });
+  app.get(`${programmeRoute}/migracion`, async (req) => {
+    const subject = await almacen.obtenerAsignatura((req.params as PA).a);
+    const target = String((req.query as { versionId?: string }).versionId ?? '') || (await almacen.curriculum(subject.id).read()).activeVersionId || '';
+    return flujo.programmeProjects(subject.id).migrationPreview((req.params as { p: string }).p, target);
+  });
+  app.post(`${programmeRoute}/migrar`, async (req) => {
+    const input = (req.body ?? {}) as { versionId?: unknown; token?: unknown };
+    if (typeof input.versionId !== 'string' || typeof input.token !== 'string') throw new ErrorUsuario('Indica la versión de destino y confirma la vista previa.');
+    return flujo.migrateProgramme((req.params as PA).a, (req.params as { p: string }).p, input.versionId, input.token);
+  });
   app.post(`${programmeRoute}/generar`, async (req) => {
     const input = (req.body ?? {}) as { expectedRevision: number; instructions?: string };
     if (input.instructions !== undefined && (typeof input.instructions !== 'string' || input.instructions.length > 20000)) throw new ErrorUsuario('Indicaciones no válidas.');
@@ -837,7 +847,9 @@ export async function crearServidor(op: OpcionesServidor) {
     const store = await flujo.programmeStore(subject.id, projectId, purpose), state = await store.read();
     const reviewed = query.reviewed === 'true', input = req.body as { programme?: unknown } | undefined;
     let programme = reviewed ? state.reviewed?.programme : state.draft;
-    const project = await flujo.programmeProjects(subject.id).get(projectId), curriculum = await store.curriculum(project.curriculumVersionId);
+    const project = await flujo.programmeProjects(subject.id).get(projectId);
+    // A reviewed copy keeps the curriculum version it was reviewed with, even after the draft moved to another one.
+    const curriculum = await store.curriculum(reviewed && programme ? programme.curriculumVersionId : project.curriculumVersionId);
     if (!reviewed && req.method === 'POST') {
       programme = parseProgramme(input?.programme, curriculum);
       if (programme.purpose !== purpose) throw new ErrorUsuario('Esta programación pertenece a otra finalidad.');

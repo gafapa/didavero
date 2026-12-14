@@ -56,6 +56,8 @@ export interface ProgrammeState {
 export interface ProgrammeResponse { state: ProgrammeState; project: ProgrammeProject; curriculum?: CurriculumVersion; activeVersionId?: string; research: ProgrammeResearchState; researchContextFingerprint: string; unitProposal?: ProgrammeUnitProposal }
 export interface ProgrammeProject {
   id: string; title: string; initialPurpose: ProgrammePurpose; curriculumVersionId: string; createdAt: string;
+  /** Earlier curriculum versions this programme was moved from, oldest first. */
+  curriculumHistory?: { fromVersionId: string; toVersionId: string; migratedAt: string }[];
 }
 export interface ProgrammeProjectSummary extends ProgrammeProject { unitCount: number; totalHours: number; reviewed: boolean }
 export interface CreateProgrammeRequest { title: string; purpose: ProgrammePurpose; totalHours?: number; context?: string; requirements?: string; selectionRequirements?: string }

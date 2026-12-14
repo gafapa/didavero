@@ -35,6 +35,7 @@ import type {
 } from '../../../shared/tipos';
 import type { BloqueActividad, OpcionesActividad, TipoActividad } from '../../../shared/actividades';
 import type { CurriculumDraft, CurriculumProfile, CurriculumResponse, CurriculumState } from '../../../shared/curriculum';
+import type { ProgrammeMigrationPreview } from '../../../shared/programmeMigration';
 import type { CreateProgrammeRequest, ProgrammeExportFormat, ProgrammeProject, ProgrammeProjectSummary, ProgrammePurpose, ProgrammeResponse, ProgrammeState, TeachingProgramme } from '../../../shared/teachingProgramme';
 import type { Examen, OpcionesExamen, PreguntaExamen, ExamAdaptationRequest } from '../../../shared/examenes';
 
@@ -78,6 +79,8 @@ export type AsignaturaResumen = Asignatura & { documentos: Documento[] };
 export const api = {
   programmes: (a: string) => pedir<ProgrammeProjectSummary[]>('GET', `${asig(a)}/programaciones`),
   researchProgramme: (a: string, id: string, purpose: ProgrammePurpose) => pedir<Trabajo>('POST', `${asig(a)}/programaciones/${e(id)}/investigar?purpose=${purpose}`, {}),
+  programmeMigrationPreview: (a: string, id: string, versionId: string) => pedir<ProgrammeMigrationPreview>('GET', `${asig(a)}/programaciones/${e(id)}/migracion?versionId=${e(versionId)}`),
+  migrateProgramme: (a: string, id: string, versionId: string, token: string) => pedir<ProgrammeProject>('POST', `${asig(a)}/programaciones/${e(id)}/migrar`, { versionId, token }),
   deleteProgramme: (a: string, id: string) => pedir<{ ok: true }>('DELETE', `${asig(a)}/programaciones/${e(id)}`),
   createProgramme: (a: string, input: CreateProgrammeRequest) => pedir<ProgrammeProject>('POST', `${asig(a)}/programaciones`, input),
   programme: (a: string, id: string, purpose: ProgrammePurpose = 'classroom') => pedir<ProgrammeResponse>('GET', `${asig(a)}/programaciones/${e(id)}?purpose=${purpose}`),

@@ -67,6 +67,16 @@ export class ProgrammeFlow extends FlujoExamenes {
       return { ok: true };
     });
   }
+  private ensureNoProgrammeJobs(subjectId: string, projectId: string, message: string) {
+    if (this.dep.cola.listar().some(job => job.asignatura === subjectId && job.paso === 'programacion' && job.ref?.split(':').includes(projectId) && ['en-cola', 'ejecutando'].includes(job.estado))) throw new ErrorUsuario(message, 409);
+  }
+  async migrateProgramme(subjectId: string, projectId: string, targetVersionId: string, token: string) {
+    return this.conCandado(`programme-project:${subjectId}:${projectId}`, async () => {
+      await this.almacen.obtenerAsignatura(subjectId);
+      this.ensureNoProgrammeJobs(subjectId, projectId, 'Espera a que terminen los trabajos de esta programación o cancélalos antes de cambiar de currículo.');
+      return this.programmeProjects(subjectId).migrate(projectId, targetVersionId, token, path.join(this.almacen.raiz, '.papelera'), subjectId);
+    });
+  }
   async programmePlanningContext(subjectId: string, projectId: string, purpose: ProgrammePurpose) {
     const subject = await this.almacen.obtenerAsignatura(subjectId), state = await (await this.programmeStore(subjectId, projectId, purpose)).read();
     const context = JSON.stringify({ subjectContext: subject.contexto || '', audience: subject.destinatarios || '', programmeContext: state.draft?.sections.context || '', teacherRequirements: state.draft?.sections.requirements || '', selectionRequirements: state.draft?.sections.selectionRequirements || '' });
