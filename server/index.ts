@@ -186,6 +186,7 @@ export async function crearServidor(op: OpcionesServidor) {
     if (isEngine(b.motorPorDefecto)) nuevo.motorPorDefecto = b.motorPorDefecto;
     if (typeof b.asistenteCompletado === 'boolean') nuevo.asistenteCompletado = b.asistenteCompletado;
     if (typeof b.ocultarRequisitos === 'boolean') nuevo.ocultarRequisitos = b.ocultarRequisitos;
+    if (typeof b.avisoIAVisible === 'boolean') nuevo.avisoIAVisible = b.avisoIAVisible;
     if (b.agentes && typeof b.agentes === 'object') {
       nuevo.agentes = {};
       for (const [id, c] of Object.entries(b.agentes)) {
@@ -759,7 +760,7 @@ export async function crearServidor(op: OpcionesServidor) {
     const formato = (req.body as { formato?: string } | undefined)?.formato as FormatoExamen;
     if (!['pdf', 'docx', 'odt'].includes(formato)) throw new ErrorUsuario('Formato no válido');
     if (!dirBin) throw new ErrorUsuario('La exportación no está disponible en este modo');
-    return exportarExamen(almacen, dirBin, pe(req).a, await flujo.examen(pe(req).a, pe(req).id), formato);
+    return exportarExamen(almacen, dirBin, pe(req).a, await flujo.examen(pe(req).a, pe(req).id), formato, ajustes.avisoIAVisible === true);
   });
   app.post(`${E}/moodle`, async (req) => exportarExamenMoodle(almacen, pe(req).a, await flujo.examen(pe(req).a, pe(req).id)));
   app.post(`${E}/exportados/:nombre/abrir`, async (req) => {
@@ -857,7 +858,9 @@ export async function crearServidor(op: OpcionesServidor) {
     if (!programme) throw new ErrorUsuario('No hay una programación guardada para exportar.');
     const report = reviewed ? undefined : await (await flujo.programmeProjects(subject.id).research(projectId, purpose)).read();
     const research = reviewed ? state.reviewed?.research : report?.revision === programme.researchRevision ? report?.result : undefined;
-    const exported = await exportProgramme(almacen, subject.id, programme, curriculum, format as ProgrammeExportFormat, { dirBin, reviewed, research });
+    // AI took part once a model result was applied (full proposal or unit help) or the researched outline was adopted.
+    const provenance = { aiAssisted: state.appliedJobs.length > 0 || !!programme.researchedSections?.length, visibleNotice: ajustes.avisoIAVisible === true };
+    const exported = await exportProgramme(almacen, subject.id, programme, curriculum, format as ProgrammeExportFormat, { dirBin, reviewed, research, provenance });
     return reply.header('Content-Disposition', `attachment; filename="${exported.filename}"`).type(exported.mime).send(exported.content);
   };
   app.get(`${programmeRoute}/exportar`, downloadProgramme);
@@ -922,7 +925,7 @@ export async function crearServidor(op: OpcionesServidor) {
     const b = req.body as { opciones: OpcionesExportacion; diagramas?: Record<string, string> };
     if (!['docx', 'odt', 'pdf', 'md'].includes(b?.opciones?.formato)) throw new ErrorUsuario('Formato no válido');
     if (!dirBin) throw new ErrorUsuario('La exportación no está disponible en este modo');
-    return exportar(almacen, dirBin, params(req).a, params(req).d, b.opciones, b.diagramas ?? {});
+    return exportar(almacen, dirBin, params(req).a, params(req).d, b.opciones, b.diagramas ?? {}, ajustes.avisoIAVisible === true);
   });
   app.post(`${D}/exportados/:nombre/abrir`, async (req) => {
     const ruta = almacen.rutaExportado(params(req).a, params(req).d, (req.params as { nombre: string }).nombre);

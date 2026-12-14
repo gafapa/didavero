@@ -1,5 +1,6 @@
 // Exportación de un examen: tres archivos (el examen para el alumnado, el solucionario y la rúbrica
 // de corrección) en PDF (Pandoc + Typst), Word o LibreOffice, y sus preguntas para Moodle (GIFT).
+import { giftComment, markOfficeFile, withVisibleNotice, type AiProvenance } from './aiProvenance';
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -35,7 +36,9 @@ export function rutaExportadoExamen(almacen: Almacen, asig: string, id: string, 
 }
 
 /** Exporta el examen, el solucionario y la rúbrica en el formato elegido. */
-export async function exportarExamen(almacen: Almacen, dirBin: string, asig: string, ex: Examen, formato: FormatoExamen): Promise<Exportado[]> {
+export async function exportarExamen(almacen: Almacen, dirBin: string, asig: string, ex: Examen, formato: FormatoExamen, avisoVisible = false): Promise<Exportado[]> {
+  // Las preguntas de un examen siempre las genera un agente («Añadir pregunta» también lanza uno).
+  const procedencia: AiProvenance = { aiAssisted: true, visibleNotice: avisoVisible };
   if (!ex.preguntas.length) throw new ErrorUsuario('El examen todavía no tiene preguntas');
   const pandoc = rutaPandoc(dirBin);
   if (!existsSync(pandoc)) throw new ErrorUsuario('No se encuentra Pandoc. Reinstala la aplicación.');
@@ -65,10 +68,10 @@ export async function exportarExamen(almacen: Almacen, dirBin: string, asig: str
   ]);
   const res: Exportado[] = [];
   try {
-    if (formato === 'pdf') await fs.writeFile(path.join(dirTmp, 'examen.typ'), plantillaTypst(asignatura.color, { portada: false, saltoSeccion: false }), 'utf8');
+    if (formato === 'pdf') await fs.writeFile(path.join(dirTmp, 'examen.typ'), plantillaTypst(asignatura.color, { portada: false, saltoSeccion: false }, procedencia), 'utf8');
     for (const [sufijo, titulo, md] of partes) {
       const entrada = path.join(dirTmp, `${sufijo}.md`);
-      await fs.writeFile(entrada, traducirQuimica(md), 'utf8');
+      await fs.writeFile(entrada, traducirQuimica(withVisibleNotice(md, procedencia)), 'utf8');
       const nombre = `${base}-${sufijo}.${formato}`;
       const salidaTmp = path.join(dirTmp, nombre);
       const comunes = ['-f', 'markdown+tex_math_dollars+raw_attribute', '--resource-path', dirExamen, '-M', `title=${titulo}`, '-M', `subtitle=${subtitulo}`, '-M', `lang=${lang}`];
@@ -84,6 +87,7 @@ export async function exportarExamen(almacen: Almacen, dirBin: string, asig: str
         const plantilla = almacen.rutaPlantilla(asig, formato);
         await ejecutarBinario(pandoc, [entrada, '-o', salidaTmp, ...comunes, ...(existsSync(plantilla) ? ['--reference-doc', plantilla] : [])], dirExamen);
         await retocar(salidaTmp, formato, { portada: false, indice: false, color: asignatura.color, plantillaPropia: existsSync(plantilla) });
+        await markOfficeFile(salidaTmp, formato, procedencia);
       }
       const destino = rutaExportadoExamen(almacen, asig, ex.id, nombre);
       try {
@@ -123,7 +127,7 @@ export async function exportarExamenMoodle(almacen: Almacen, asig: string, ex: E
   const nombre = `${slug(ex.titulo) || 'examen'}-moodle.gift`;
   const destino = rutaExportadoExamen(almacen, asig, ex.id, nombre);
   await fs.mkdir(path.dirname(destino), { recursive: true });
-  await fs.writeFile(destino, generarGift([bloque], asignatura.nombre), 'utf8');
+  await fs.writeFile(destino, giftComment({ aiAssisted: true, visibleNotice: false }) + generarGift([bloque], asignatura.nombre), 'utf8');
   const st = await fs.stat(destino);
   return { nombre, formato: 'gift', tamano: st.size, modificado: st.mtime.toISOString() };
 }

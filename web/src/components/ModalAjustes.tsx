@@ -17,6 +17,7 @@ export function ModalAjustes({ abierto, onCerrar }: { abierto: boolean; onCerrar
   const [comprobando, setComprobando] = useState(false);
   const [pestana, setPestana] = useState<'general' | 'agentes'>('general');
   const [claves, setClaves] = useState<NonNullable<Ajustes['claves']>>({});
+  const [avisoIA, setAvisoIA] = useState(false);
   const [version, setVersion] = useState('');
   useEffect(() => {
     api.version().then((v) => setVersion(v.version)).catch(() => {});
@@ -28,6 +29,7 @@ export function ModalAjustes({ abierto, onCerrar }: { abierto: boolean; onCerrar
     setMotor(ajustes.motorPorDefecto);
     setCarpeta(ajustes.carpetaDatos);
     setClaves(ajustes.claves ?? {});
+    setAvisoIA(ajustes.avisoIAVisible === true);
     cargarMotores().catch(() => {});
   }, [abierto, ajustes, cargarMotores]);
 
@@ -35,7 +37,7 @@ export function ModalAjustes({ abierto, onCerrar }: { abierto: boolean; onCerrar
     setGuardando(true);
     try {
       const cambiaCarpeta = carpeta.trim() !== ajustes?.carpetaDatos;
-      await api.guardarAjustes({ maxSimultaneos: max, motorPorDefecto: motor, carpetaDatos: carpeta, claves });
+      await api.guardarAjustes({ maxSimultaneos: max, motorPorDefecto: motor, carpetaDatos: carpeta, claves, avisoIAVisible: avisoIA });
       await cargarAjustes();
       if (cambiaCarpeta) {
         await cargarAsignaturas();
@@ -137,6 +139,16 @@ export function ModalAjustes({ abierto, onCerrar }: { abierto: boolean; onCerrar
               <Entrada className="mt-1 font-mono text-[12.5px]" value={claves.smithsonian ?? ''} placeholder="Clave de api.data.gov" onChange={(e) => setClaves({ ...claves, smithsonian: e.target.value.trim() })} />
             </label>
           </div>
+        </Campo>
+
+        <Campo
+          etiqueta="Contenido generado con IA"
+          ayuda="Los documentos exportados en los que ha intervenido la IA llevan siempre una marca en sus metadatos (propiedades del Word, LibreOffice y PDF, cabecera del Markdown y del archivo de Moodle). Esta opción añade además una frase visible al final."
+        >
+          <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <input type="checkbox" checked={avisoIA} onChange={(e) => setAvisoIA(e.target.checked)} className="accent-[var(--acento)]" />
+            Añadir un aviso visible en los documentos exportados
+          </label>
         </Campo>
 
         <Campo etiqueta="Carpeta de datos" ayuda="Donde se guardan asignaturas y apuntes. Si la cambias, no se mueven los datos existentes.">

@@ -17,8 +17,10 @@ import { traducirQuimica } from './quimica';
 import { prepararSoluciones } from './soluciones';
 import { PATRON_MOLECULA, consultaMolecula } from '../shared/quimica';
 import { ANCHO_BLOQUE, NOMBRE_BLOQUE, PATRON_BLOQUE, claveBloque, type TipoBloque } from '../shared/bloques';
-import { Almacen, ErrorUsuario, slug } from './store';
+import { Almacen, ErrorUsuario, nombreSeguro, slug } from './store';
 import { ejecutarBinario, rutaPandoc } from './conversion';
+import { markOfficeFile, markdownFrontMatter, typstDocumentFields, withVisibleNotice, type AiProvenance } from './aiProvenance';
+import { claveSeccion } from './historial';
 
 const IDIOMAS: Record<string, string> = {
   español: 'es',
@@ -61,6 +63,21 @@ const SALTO = {
   md: '',
 };
 
+/**
+ * Unos apuntes llevan contenido de IA salvo que se importaran y sigan exactamente como el original (la IA solo propone
+ * cambios en el modo conservador; si se aceptan o se reescribe, el texto deja de coincidir). Las ediciones a mano
+ * también cuentan como cambio: la marca dice «generado o modificado», no que todo sea de la IA.
+ */
+async function apuntesConIA(dirDoc: string, importado: boolean, secciones: { archivo: string; texto: string }[]) {
+  if (!importado) return true;
+  for (const seccion of secciones) {
+    const original = path.join(dirDoc, 'original', 'secciones', `${nombreSeguro(claveSeccion(nombreSeguro(seccion.archivo)))}.md`);
+    const texto = await fs.readFile(original, 'utf8').catch(() => undefined);
+    if (texto === undefined || texto.trim() !== seccion.texto.trim()) return true;
+  }
+  return false;
+}
+
 export async function exportar(
   almacen: Almacen,
   dirBin: string,
@@ -68,6 +85,7 @@ export async function exportar(
   doc: string,
   op: OpcionesExportacion,
   diagramas: Record<string, string>, // hash del código → PNG en base64 (data URL)
+  avisoVisible = false, // añadir también una frase visible sobre el uso de IA
 ): Promise<Exportado> {
   const pandoc = rutaPandoc(dirBin);
   if (!existsSync(pandoc)) throw new ErrorUsuario('No se encuentra Pandoc. Reinstala la aplicación.');
@@ -98,6 +116,7 @@ export async function exportar(
       if (md) secciones = [...secciones, { archivo: 'zz-actividades.md', texto: md }];
     }
     if (!secciones.length) throw new ErrorUsuario('El documento no tiene secciones');
+    const procedencia: AiProvenance = { aiAssisted: await apuntesConIA(dirDoc, !!documento.importado, secciones), visibleNotice: avisoVisible };
     const partes = secciones.map((s) =>
       s.texto.replace(PATRON_MERMAID, (_m, codigo: string, pie?: string) => {
         const archivo = `.exportacion/diagrama-${hashTexto(codigo.trim())}.png`;
@@ -145,12 +164,12 @@ export async function exportar(
     // Soluciones de los ejercicios: en el texto, en un solucionario al final o sin ellas
     const saltoSolucionario = op.formato === 'pdf' ? '```{=typst}\n#pagebreak()\n```' : op.formato === 'md' ? '' : saltoPagina(op.formato);
     const unido = prepararSoluciones(traducirQuimica(partes.map((p) => p.trim()).join(`\n\n${salto}\n\n`)), op.soluciones ?? 'texto', 'Solucionario', saltoSolucionario);
-    let md = prepararPies(ajustarAnchos(unido), op.formato === 'md' ? 'docx' : op.formato, textos, op.pies !== false);
+    let md = withVisibleNotice(prepararPies(ajustarAnchos(unido), op.formato === 'md' ? 'docx' : op.formato, textos, op.pies !== false), procedencia);
     // Markdown: un .zip con el .md y lo que enlaza (figuras e imágenes), sin pasar por Pandoc
     if (op.formato === 'md') {
       const fecha = new Date().toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
       const cabecera = `# ${documento.titulo}\n\n*${[asignatura.nombre, asignatura.nivel].filter(Boolean).join(' · ')} — ${fecha}*`;
-      return await exportarMarkdown(almacen, asig, doc, `${cabecera}\n\n${md}`, slug(documento.titulo) || 'apuntes');
+      return await exportarMarkdown(almacen, asig, doc, `${markdownFrontMatter(procedencia)}${cabecera}\n\n${md}`, slug(documento.titulo) || 'apuntes');
     }
     if (op.formato === 'docx' || op.formato === 'odt') {
       // Índice ya relleno y numerado (el de Pandoc es un campo vacío hasta actualizarlo a mano)
@@ -204,10 +223,11 @@ export async function exportar(
       // Con el original de unos apuntes importados, el texto y las tablas llevan sus estilos
       const original = existsSync(delDocumento) && documento.importado ? { cuerpo: documento.importado.estiloCuerpo ?? 'Normal', tabla: documento.importado.estiloTabla } : undefined;
       await retocar(salidaTmp, op.formato, { portada: op.portada, indice: op.indice, color: asignatura.color, plantillaPropia: existsSync(plantilla), original });
+      await markOfficeFile(salidaTmp, op.formato, procedencia);
     } else {
       const typst = path.join(dirBin, process.platform === 'win32' ? 'typst.exe' : 'typst');
       if (!existsSync(typst)) throw new ErrorUsuario('No se encuentra Typst. Reinstala la aplicación.');
-      await fs.writeFile(path.join(dirTmp, 'apuntes.typ'), plantillaTypst(asignatura.color, op), 'utf8');
+      await fs.writeFile(path.join(dirTmp, 'apuntes.typ'), plantillaTypst(asignatura.color, op, procedencia), 'utf8');
       // El .typ va en la carpeta del documento para que las rutas de las imágenes funcionen
       const typ = path.join(dirDoc, '.exportacion-documento.typ');
       try {
@@ -251,7 +271,7 @@ export async function exportar(
 }
 
 /** Plantilla de Typst para Pandoc (la importa el template por defecto como `conf`). */
-export function plantillaTypst(color: string, op: Pick<OpcionesExportacion, 'portada' | 'saltoSeccion'>): string {
+export function plantillaTypst(color: string, op: Pick<OpcionesExportacion, 'portada' | 'saltoSeccion'>, procedencia?: AiProvenance): string {
   const acento = /^#[0-9a-f]{6}$/i.test(color) ? color : '#6d4aff';
   return `
 #let acento = rgb("${acento}")
@@ -272,7 +292,7 @@ export function plantillaTypst(color: string, op: Pick<OpcionesExportacion, 'por
   sectionnumbering: none, linkcolor: none, citecolor: none, filecolor: none,
   pagenumbering: "1", doc,
 ) = {
-  set document(title: title, keywords: keywords)
+  set document(title: title, ${typstDocumentFields(procedencia, 'keywords')})
   set text(lang: lang, size: fontsize, font: ("Libertinus Serif",))
   set par(justify: true, leading: 0.72em, spacing: 1.25em)
   // Listas, fórmulas y bloques de código con aire alrededor

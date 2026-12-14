@@ -10,6 +10,7 @@ import { ejecutarBinario, rutaPandoc } from './conversion';
 import { idiomaExportacion, plantillaTypst } from './exportar';
 import { retocar } from './indiceDocumento';
 import { applyProgrammeOfficePresentation, programmeTypstTemplate } from './programmePresentation';
+import { markOfficeFile, markdownFrontMatter, withVisibleNotice, type AiProvenance } from './aiProvenance';
 
 export const PROGRAMME_EXPORT_MIMES: Record<ProgrammeExportFormat, string> = {
   md: 'text/markdown; charset=utf-8', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -18,13 +19,14 @@ export const PROGRAMME_EXPORT_MIMES: Record<ProgrammeExportFormat, string> = {
 
 /** Render a captured programme in an isolated workspace, without fetching embedded resources. */
 export async function exportProgramme(storage: Almacen, subjectId: string, programme: TeachingProgramme, curriculum: CurriculumVersion,
-  format: ProgrammeExportFormat, options: { dirBin?: string; reviewed?: boolean; research?: ProgrammeResearch } = {}) {
+  format: ProgrammeExportFormat, options: { dirBin?: string; reviewed?: boolean; research?: ProgrammeResearch; provenance?: AiProvenance } = {}) {
+  const provenance = options.provenance;
   const filename = `${(slug(programme.title) || 'programacion').slice(0, 100)}-${programme.purpose === 'opposition' ? 'oposiciones' : 'docente'}${options.reviewed ? '-revisada' : ''}.${format}`;
   const tableOfContents = programme.presentation?.includeTableOfContents === true && format !== 'md';
   // Keep the authored index in storage; binary exports replace a dedicated index section with a generated one.
   const published = tableOfContents ? { ...programme, researchedSections: programme.researchedSections?.filter(section => !/^(?:\d+[.)]?\s*)?(?:índice(?: de contenidos)?|tabla de contenidos)\s*$/i.test(section.title.trim())) } : programme;
-  const markdown = programmeMarkdown(published, curriculum, options.research);
-  if (format === 'md') return { filename, content: Buffer.from(markdown, 'utf8'), mime: PROGRAMME_EXPORT_MIMES.md };
+  const markdown = withVisibleNotice(programmeMarkdown(published, curriculum, options.research), provenance);
+  if (format === 'md') return { filename, content: Buffer.from(markdownFrontMatter(provenance) + markdown, 'utf8'), mime: PROGRAMME_EXPORT_MIMES.md };
   if (!options.dirBin || !existsSync(rutaPandoc(options.dirBin))) throw new ErrorUsuario('No se encuentra Pandoc para exportar la programación. Revisa la instalación de la app.');
   const typst = path.join(options.dirBin, process.platform === 'win32' ? 'typst.exe' : 'typst');
   if (format === 'pdf' && !existsSync(typst)) throw new ErrorUsuario('No se encuentra Typst para exportar a PDF. Revisa la instalación de la app.');
@@ -44,7 +46,7 @@ export async function exportProgramme(storage: Almacen, subjectId: string, progr
         const fonts = (await ejecutarBinario(typst, ['fonts'], directory)).split(/\r?\n/).map(font => font.trim().toLowerCase());
         if (!fonts.includes(programme.presentation.fontFamily.toLowerCase())) throw new ErrorUsuario(`La fuente ${programme.presentation.fontFamily} no está instalada. Instálala o elige otra antes de exportar.`);
       }
-      await fs.writeFile(path.join(directory, 'programme-template.typ'), programme.presentation ? programmeTypstTemplate(programme.presentation) : plantillaTypst(color, { portada: false, saltoSeccion: false }), 'utf8');
+      await fs.writeFile(path.join(directory, 'programme-template.typ'), programme.presentation ? programmeTypstTemplate(programme.presentation, provenance) : plantillaTypst(color, { portada: false, saltoSeccion: false }, provenance), 'utf8');
       const typ = path.join(directory, 'programme.typ');
       await ejecutarBinario(rutaPandoc(options.dirBin), [...common, '-t', 'typst', '-o', typ, '-V', 'template=programme-template.typ', '-V', 'papersize=a4', '-V', 'page-numbering=1'], directory);
       await ejecutarBinario(typst, ['compile', '--root', directory, typ, output], directory, 300000);
@@ -58,6 +60,7 @@ export async function exportProgramme(storage: Almacen, subjectId: string, progr
       await ejecutarBinario(rutaPandoc(options.dirBin), [...common, '-o', output, ...(existsSync(reference) ? ['--reference-doc', reference] : [])], directory);
       await retocar(output, format, { portada: false, indice: false, color, plantillaPropia: existsSync(reference) });
       if (programme.presentation) await applyProgrammeOfficePresentation(output, format, programme.presentation);
+      await markOfficeFile(output, format, provenance);
     }
     return { filename, content: await fs.readFile(output), mime: PROGRAMME_EXPORT_MIMES[format] };
   } catch (error) {

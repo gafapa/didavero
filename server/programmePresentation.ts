@@ -1,12 +1,13 @@
 import fs from 'node:fs/promises';
 import JSZip from 'jszip';
 import type { ProgrammePresentation } from '../shared/programmePresentation';
+import { typstDocumentFields, type AiProvenance } from './aiProvenance';
 
 /** A uniform A4 layout; presentation settings never become executable Typst input. */
-export function programmeTypstTemplate(settings: ProgrammePresentation) {
+export function programmeTypstTemplate(settings: ProgrammePresentation, provenance?: AiProvenance) {
   const margin = settings.marginsCm;
   return `#let conf(title: none, subtitle: none, lang: "es", doc, ..options) = context {
-  set document(title: title)
+  set document(title: title, ${typstDocumentFields(provenance)})
   set page(paper: "a4", margin: (top: ${margin.top}cm, right: ${margin.right}cm, bottom: ${margin.bottom}cm, left: ${margin.left}cm), footer: context align(center, counter(page).display("1")))
   set text(font: "${settings.fontFamily}", size: ${settings.fontSizePt}pt, lang: lang, top-edge: 0.8em, bottom-edge: -0.2em)
   set par(justify: true, leading: ${settings.lineSpacing - 1}em, spacing: 0em)
