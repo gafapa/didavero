@@ -121,3 +121,13 @@ test('concurrent section creation and interrupted reorders preserve every text',
     assert.equal((await restarted.renumerar(subject.id, notes.id, legacy.map(section => section.archivo).reverse())).length, 3);
   }
 });
+
+test('subject creation keeps the territory and cleaned permissions, as an update does', async context => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'apuntes-review-create-'));
+  context.after(() => fs.rm(root, { recursive: true, force: true }));
+  const storage = new Almacen(root); await storage.iniciar();
+  const subject = await storage.crearAsignatura({ nombre: 'Fictional subject', comunidad: 'Galicia', permisos: { imagenesIA: false, inventado: true } as never });
+  assert.equal(subject.comunidad, 'Galicia');
+  assert.deepEqual(subject.permisos, { imagenesIA: false });
+  assert.equal((await storage.crearAsignatura({ nombre: 'Without territory' })).comunidad, undefined);
+});

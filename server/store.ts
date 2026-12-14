@@ -138,6 +138,9 @@ export class Almacen {
       modalidad: datos.modalidad,
       familia: datos.familia,
       titulo: datos.titulo,
+      // Same fields that an update accepts, so a subject created through the API is complete from the start.
+      ...(typeof datos.comunidad === 'string' && datos.comunidad ? { comunidad: datos.comunidad } : {}),
+      ...(datos.permisos && typeof datos.permisos === 'object' ? { permisos: limpiarPermisos(datos.permisos) } : {}),
       destinatarios: datos.destinatarios ?? '',
       idioma: datos.idioma || 'Castellano',
       estilo: datos.estilo ?? '',

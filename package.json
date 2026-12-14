@@ -1,7 +1,7 @@
 {
   "name": "didavero",
   "productName": "Didavero",
-  "version": "0.7.0-beta.2",
+  "version": "0.7.0",
   "description": "Create curriculum-linked notes, exams and teaching programmes with configurable AI agents",
   "author": "Pablo Gallego",
   "license": "MIT",
