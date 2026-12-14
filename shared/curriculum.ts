@@ -273,7 +273,7 @@ export const activeCurriculum = (state: CurriculumState) => state.versions.find(
 
 const OFFICIAL_DOMAINS = ['boe.es', 'inap.es', 'lex.gal', 'xunta.gal', 'juntadeandalucia.es', 'aragon.es', 'asturias.es', 'educastur.es',
   'caib.es', 'gobiernodecanarias.org', 'cantabria.es', 'educantabria.es', 'jccm.es', 'jcyl.es', 'gencat.cat',
-  'gva.es', 'juntaex.es', 'educarex.es', 'comunidad.madrid', 'bocm.es', 'carm.es', 'borm.es', 'navarra.es',
+  'gva.es', 'juntaex.es', 'educarex.es', 'comunidad.madrid', 'madrid.org', 'bocm.es', 'carm.es', 'borm.es', 'navarra.es',
   'euskadi.eus', 'larioja.org', 'educacionfpydeportes.gob.es', 'educacionyfp.gob.es'];
 export function isOfficialCurriculumUrl(value: string): boolean {
   try {

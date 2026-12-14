@@ -9,6 +9,7 @@ import type { CurriculumVersion } from '../shared/curriculum';
 import { ProgrammeResearchStore, parseProgrammeResearch } from './programmeResearchStore';
 import { programmeSectionDefinitions } from '../shared/teachingProgramme';
 import { parseProgrammePresentation } from '../shared/programmePresentation';
+import { parseProgrammeCallRules } from '../shared/programmeCallRules';
 
 const pending = new Map<string, Promise<unknown>>();
 export function parseProgrammePurpose(value: unknown): ProgrammePurpose {
@@ -79,8 +80,11 @@ export function parseProgramme(value: unknown, curriculum: CurriculumVersion): T
   let presentation;
   try { if (input.presentation !== undefined) presentation = parseProgrammePresentation(input.presentation); }
   catch (error) { throw new CurriculumError((error as Error).message); }
+  let callRules;
+  try { if (input.callRules !== undefined) callRules = parseProgrammeCallRules(input.callRules); }
+  catch (error) { throw new CurriculumError((error as Error).message); }
   return { purpose: parseProgrammePurpose(input.purpose), title: text(input.title, 500), curriculumVersionId: curriculum.id, totalHours: hours(input.totalHours), units,
-    ...(presentation ? { presentation } : {}),
+    ...(presentation ? { presentation } : {}), ...(callRules ? { callRules } : {}),
     sections: Object.fromEntries(Object.keys(PROGRAMME_SECTIONS).map(key => [key, text(sections[key])])) as TeachingProgramme['sections'],
     ...(researchedSections ? { researchedSections } : {}), ...(archivedSections ? { archivedSections } : {}), ...(input.researchRevision !== undefined ? { researchRevision: Number(input.researchRevision) } : {}) };
 }

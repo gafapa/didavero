@@ -2,6 +2,7 @@ import { programmeReferenceElements, programmeUnitLabels, unitPlanningIssues } f
 import { curriculumElementLabels, type CurriculumVersion, type CurriculumElement } from './curriculum';
 import type { ProgrammeResearch, ProgrammeResearchOutline, ProgrammeResearchState } from './programmeResearch';
 import type { ProgrammePresentation } from './programmePresentation';
+import { callRuleIssues, callRulesMarkdown, type ProgrammeCallRules } from './programmeCallRules';
 
 export const PROGRAMME_SECTIONS = {
   context: 'Contextualización del grupo y del centro',
@@ -47,6 +48,8 @@ export interface TeachingProgramme {
   researchedSections?: (ProgrammeResearchOutline & { text: string })[];
   archivedSections?: (ProgrammeResearchOutline & { text: string })[];
   presentation?: ProgrammePresentation;
+  /** Opposition only: formal requirements of the call, adopted from research and editable by the teacher. */
+  callRules?: ProgrammeCallRules;
 }
 export interface ProgrammeState {
   schemaVersion: 1; revision: number; draft?: TeachingProgramme;
@@ -90,7 +93,9 @@ export function applyProgrammeResearch(programme: TeachingProgramme, research: P
     const content = programme.sections[key as ProgrammeSection];
     if (content?.trim() && !research.outline.some(item => item.id === key) && !archived.some(item => item.id === `legacy-${key}`)) archived.push({ id: `legacy-${key}`, title: label, description: 'Texto anterior sin asignar a la estructura investigada.', mandatory: false, sourceIds: [], text: content });
   }
-  return { ...programme, researchRevision: revision, researchedSections, archivedSections: archived };
+  // Call rules are adopted once; later research never overwrites rules the teacher may have corrected.
+  const callRules = programme.callRules ?? (programme.purpose === 'opposition' && research.callRules ? structuredClone(research.callRules) : undefined);
+  return { ...programme, researchRevision: revision, researchedSections, archivedSections: archived, ...(callRules ? { callRules } : {}) };
 }
 
 export function programmeSectionDefinitions(programme: TeachingProgramme): ProgrammeResearchOutline[] {
@@ -116,6 +121,7 @@ export function programmeIssues(programme: TeachingProgramme, curriculum: Curric
   if (missingKnowledge.length) issues.push(`${missingKnowledge.length} contenidos o saberes sin vincular a unidades.`);
   if (!programme.researchedSections?.length) issues.push('Investiga la estructura antes de elaborar y revisar la programación.');
   for (const section of programme.researchedSections ?? []) if (!section.text.trim()) issues.push(`Completa: ${section.title}.`);
+  if (programme.purpose === 'opposition' && programme.callRules) issues.push(...callRuleIssues(programme.callRules, programme));
   return issues;
 }
 
@@ -185,6 +191,7 @@ export function programmeMarkdown(programme: TeachingProgramme, curriculum: Curr
     lines.push('## Datos de partida aportados por el docente', '');
     for (const key of inputs) lines.push(`### ${PROGRAMME_SECTIONS[key]}`, '', programme.sections[key], '');
   }
+  if (programme.purpose === 'opposition' && programme.callRules) lines.push(...callRulesMarkdown(programme.callRules));
   lines.push('## Fuentes del currículo', '');
   for (const source of curriculum.sources) lines.push(`- ${source.title}${source.url ? ` (${source.url})` : ''}${source.notes ? ` — ${source.notes}` : ''}`);
   if (research && research.curriculumVersionId === programme.curriculumVersionId && research.purpose === programme.purpose && JSON.stringify(research.outline) === JSON.stringify(programmeSectionDefinitions(programme))) {

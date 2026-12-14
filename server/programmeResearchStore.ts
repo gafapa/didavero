@@ -6,6 +6,7 @@ import { CurriculumError } from './curriculumStore';
 import { isOfficialCurriculumUrl, type CurriculumProfile } from '../shared/curriculum';
 import type { ProgrammeResearchResult, ProgrammeResearchSource, ProgrammeResearchState } from '../shared/programmeResearch';
 import type { ProgrammePurpose } from '../shared/teachingProgramme';
+import { callRuleFieldsWithValue, parseProgrammeCallRules } from '../shared/programmeCallRules';
 
 const pending = new Map<string, Promise<unknown>>();
 function record(value: unknown): Record<string, unknown> {
@@ -68,7 +69,16 @@ export function parseProgrammeResearch(value: unknown): ProgrammeResearchResult 
   if (input.status === 'ready' && (!outline.length || !sources.some(source => source.kind === 'official') || questions.length)) throw new CurriculumError('Una investigación completa necesita estructura, fuentes oficiales y ninguna cuestión pendiente.');
   const summary = text(input.summary, 15000);
   if (!summary) throw new CurriculumError('Resume el resultado de la investigación.');
-  return { status: input.status as ProgrammeResearchResult['status'], summary, contextSummary: text(input.contextSummary, 15000), outline, requirements, sources, questions };
+  let callRules;
+  if (input.callRules !== undefined && input.callRules !== null) {
+    try { callRules = parseProgrammeCallRules(input.callRules, new Set(sources.filter(source => source.kind === 'official').map(source => source.id))); }
+    catch (error) { throw new CurriculumError((error as Error).message); }
+    // Every researched rule needs its own official citation; unsupported values are not accepted as requirements.
+    for (const field of callRuleFieldsWithValue(callRules)) if (!callRules.sourceIds[field]?.length) throw new CurriculumError('Cada requisito de la convocatoria debe citar una fuente oficial de la investigación.');
+    if (callRules.other?.length && !callRules.sourceIds.other?.length) throw new CurriculumError('Cada requisito de la convocatoria debe citar una fuente oficial de la investigación.');
+    if (!callRules.call || !callRules.sourceIds.call?.length) throw new CurriculumError('Identifica la convocatoria y cita su fuente oficial.');
+  }
+  return { status: input.status as ProgrammeResearchResult['status'], summary, contextSummary: text(input.contextSummary, 15000), outline, requirements, sources, questions, ...(callRules ? { callRules } : {}) };
 }
 
 export class ProgrammeResearchStore {
