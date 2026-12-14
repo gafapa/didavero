@@ -11,6 +11,8 @@ const release = JSON.parse((await fs.readFile(path.join(source, 'releases.json')
 const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const text = (language, es, en) => language === 'es' ? es : en;
 const url = (language, slug = '') => `${language === 'en' ? '/en' : ''}/${slug ? `${slug}/` : ''}`;
+// Se genera desde cero para que no queden páginas ni descargas de versiones anteriores
+await fs.rm(output, { recursive: true, force: true });
 await fs.mkdir(output, { recursive: true });
 await fs.cp(path.join(source, 'assets'), path.join(output, 'assets'), { recursive: true });
 await fs.copyFile(path.join(source, 'site.css'), path.join(output, 'assets/site.css'));
@@ -18,14 +20,31 @@ await fs.copyFile(path.join(source, 'site.js'), path.join(output, 'assets/site.j
 const pages = [];
 if (config.previewDownload) {
   const filename = path.basename(config.previewDownload.path);
-  const artifact = path.resolve(source, '..', config.previewDownload.artifact);
-  const data = await fs.readFile(artifact);
-  if (createHash('sha256').update(data).digest('hex') !== config.previewDownload.sha256) throw new Error('Download checksum differs from the approved site configuration.');
+  const artifact = await approvedArtifact(config.previewDownload, filename);
   await fs.mkdir(path.join(output, 'downloads'), { recursive: true });
-  await fs.copyFile(artifact, path.join(output, 'downloads', filename));
+  // Enlace duro: la descarga pública no ocupa espacio extra en disco (copia si el sistema no lo admite)
+  await fs.link(artifact, path.join(output, 'downloads', filename)).catch(() => fs.copyFile(artifact, path.join(output, 'downloads', filename)));
   await fs.writeFile(path.join(output, 'downloads', `${filename}.sha256`), `${config.previewDownload.sha256}  ${filename}\n`);
 }
 await fs.copyFile(path.resolve(source, '../LICENSE'), path.join(output, 'LICENSE.txt'));
+
+// Una única copia por versión en .cache/downloads/, descargada de la release de GitHub aprobada.
+// Si el archivo de caché no coincide con el SHA-256 aprobado, se vuelve a descargar; nunca se publica otro.
+async function approvedArtifact(download, filename) {
+  const cacheDirectory = path.resolve(source, '../.cache/downloads');
+  const cached = path.join(cacheDirectory, `${config.version}-${filename}`);
+  const digest = async file => createHash('sha256').update(await fs.readFile(file)).digest('hex');
+  if (await digest(cached).catch(() => null) === download.sha256) return cached;
+  await fs.rm(cacheDirectory, { recursive: true, force: true }); // descarta versiones anteriores
+  await fs.mkdir(cacheDirectory, { recursive: true });
+  console.log(`Downloading approved artifact ${download.url}`);
+  const response = await fetch(download.url);
+  if (!response.ok) throw new Error(`Approved artifact download failed: HTTP ${response.status}`);
+  const data = Buffer.from(await response.arrayBuffer());
+  if (createHash('sha256').update(data).digest('hex') !== download.sha256) throw new Error('Download checksum differs from the approved site configuration.');
+  await fs.writeFile(cached, data);
+  return cached;
+}
 
 function shell(language, title, body, slug = '') {
   const t = (es, en) => text(language, es, en);

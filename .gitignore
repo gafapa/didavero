@@ -9,3 +9,4 @@ tmp/
 /.qa-*.mts
 /.qa-*.py
 /.taste-skill/inspect*/
+.cache/
