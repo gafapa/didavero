@@ -16,7 +16,7 @@ Inline sources use the task's permitted folders and source-disable flag. No-hit 
 node --import tsx scripts/measure-context-policy.mts
 ```
 
-This calls production prompt/context builders with fictional inputs and makes no inference calls. It writes `output/context-policy-2026-10-18/measurements.json`. The original fixture measured 56.4–77.7% shorter role instructions and 85.7% less exam-source JSON when adapting two of twenty questions with repeated grading prose. These are character counts excluding task/pointer/provider overhead, not token savings or representative application-wide estimates.
+This calls production prompt/context builders with fictional inputs and makes no inference calls. It writes `output/context-policy-2026-10-18/measurements.json` (the 2026-10-18 file was deleted on 2026-12-02; rerun the script to recreate it, since it makes no inference calls). The original fixture measured 56.4–77.7% shorter role instructions and 85.7% less exam-source JSON when adapting two of twenty questions with repeated grading prose. These are character counts excluding task/pointer/provider overhead, not token savings or representative application-wide estimates.
 
 The retained 2026-10-18 evaluation compared 88 local exact-fact cases: full context and structural selection retained all required facts in 88/88 cases; prefix truncation passed 64/88, unfiltered top-6 BM25 32/88 and scoped top-6 BM25 56/88. The selected task policy passed 88/88. Complete reading and targeted discovery need different strategies.
 

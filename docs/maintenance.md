@@ -20,11 +20,13 @@ The initial Apuntes IA plan and handwritten `docs/index.html` have been supersed
 
 ## Generated files and retained evidence
 
-`dist/` and `dist-web/` are recreated by `npm run build`. `output/didavero-site/` is recreated by `npm run build:site`. Old unpacked applications, installer attempts, root `.qa-*` scripts/logs, temporary previews and `tmp/` are disposable after their useful findings have been recorded.
+`dist/` and `dist-web/` are recreated by `npm run build`. `output/didavero-site/` is recreated from scratch by `npm run build:site`. Packaging commands (`npm run dist`, `dist:portable`, `dist:publicar`) empty `release/` before building and remove the unpacked directories and `builder-debug.yml` afterwards (`scripts/clean-release.mjs`), so `release/` only holds the latest packages. Old installer attempts, root `.qa-*` scripts/logs, temporary previews and `tmp/` are disposable after their useful findings have been recorded.
 
-Do not remove `release/` indiscriminately: `website/site.config.json` identifies an exact approved installer by path, size and SHA-256. Preserve that file byte for byte. A newly compiled installer is not interchangeable with it. Other local installers and unpacked directories can be discarded when no running process uses them. `resources-bin/` contains checksum-verified export binaries used by builds and integration tests; `node_modules/` is the active dependency installation.
+The website download is no longer kept in `release/`: `website/site.config.json` names the approved artifact by its GitHub release URL, size and SHA-256. `npm run build:site` downloads it once into the ignored `.cache/downloads/`, verifies the checksum and hard-links it into the site. A newly compiled installer is not interchangeable with it. `resources-bin/` contains checksum-verified export binaries used by builds and integration tests; `node_modules/` is the active dependency installation.
 
-Retain the local evaluation directories under `output/agent-evidence-*`, `output/context-evaluation-*`, `output/context-policy-*`, `output/procedural-search-*` and `output/programme*-validation-*`, plus publication receipts. They contain request fingerprints, model receipts, source checks, generated examples and validation limits that cannot be recreated by an ordinary build. They are ignored local evidence, not files supplied by a fresh clone. Tests use committed fixtures instead. Historical evidence is not a current qualification result.
+Local evaluation directories under `output/` (live qualification receipts, agent evidence, context evaluations) contain request fingerprints, model receipts, source checks, generated examples and validation limits that cannot be recreated by an ordinary build. Keep them until their findings are recorded in `docs/`. They are ignored local evidence, not files supplied by a fresh clone. Tests use committed fixtures instead. Historical evidence is not a current qualification result.
+
+On 2026-12-02 a disk cleanup deleted the whole local `output/` directory, including the 2026-10-18/19 evaluation directories (`agent-evidence`, `context-evaluation`, `context-policy`, `procedural-search`, `programme-validation`, `programme-live-validation`) and their fixtures. Their conclusions remain in the guides that cite them, but the raw receipts are gone. `scripts/live-qualification.mts` replaces the fixture-dependent live harness for new runs.
 
 Application settings, documents, job journals, recovered sections and subject `.agentes/` snapshots are user state. They are outside repository cleanup. In particular, legacy application identifiers and `APUNTES_*` environment variables remain compatibility contracts.
 
@@ -46,4 +48,4 @@ npm run build:site
 node scripts/verify-site.mjs
 ```
 
-The website checks require the approved installer. Integration tests require the platform's Pandoc/Typst resources (`npm run fetch-bin`). These commands do not authorize publishing or live model calls. Packaging and hosted CI remain separate checks.
+The website checks download the approved installer on first use (network access to GitHub). Integration tests require the platform's Pandoc/Typst resources (`npm run fetch-bin`). These commands do not authorize publishing or live model calls. Packaging and hosted CI remain separate checks.

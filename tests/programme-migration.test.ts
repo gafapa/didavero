@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { CurriculumStore } from '../server/curriculumStore';
 import { ProgrammeProjects } from '../server/programmeProjects';
+import { crearServidor } from '../server/index';
+import { Almacen } from '../server/store';
 import { activeCurriculum, type CurriculumDraft, type CurriculumElement } from '../shared/curriculum';
 import { mapProgrammeReferences, migrateProgramme, programmeReferenceUsage } from '../shared/programmeMigration';
 import type { ProgrammeResearchResult } from '../shared/programmeResearch';
@@ -119,4 +121,44 @@ test('migration requires the previewed state, keeps reviewed copies and backs up
   assert.equal(JSON.parse(await fs.readFile(path.join(trash, backup, 'project.json'), 'utf8')).curriculumVersionId, from.id);
   assert.deepEqual((await fs.readdir(path.join(directory, 'programaciones'))).filter(name => name.startsWith('.')), []);
   assert.equal((await projects.list()).length, 1);
+});
+
+test('HTTP preview and migration; the reviewed copy still exports with its original curriculum', async context => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'didavero-migration-http-')), root = path.join(directory, 'data');
+  const server = await crearServidor({ archivoAjustes: path.join(directory, 'settings.json'), carpetaDatosPorDefecto: root, codexUsageReader: async () => ({ windows: [], updatedAt: 0, unavailable: true }) });
+  context.after(async () => { await server.cerrar(); await fs.rm(directory, { recursive: true, force: true }); });
+  const storage = new Almacen(root); await storage.iniciar();
+  const subject = await storage.crearAsignatura({ nombre: 'Synthetic migration HTTP', etapa: 'eso', curso: '1' });
+  const curricula = storage.curriculum(subject.id);
+  await curricula.saveDraft(base, 0);
+  const from = activeCurriculum(await curricula.activate(1))!;
+  const collection = `${server.url}/api/asignaturas/${subject.id}/programaciones`;
+  const call = async (method: string, url: string, body?: unknown) => {
+    const response = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+    return { status: response.status, body: response.headers.get('content-type')?.includes('json') ? await response.json() : await response.text() };
+  };
+  const project = (await call('POST', collection, { title: 'HTTP programme', purpose: 'classroom' })).body;
+  const store = new ProgrammeProjects(storage.dirAsignatura(subject.id), curricula);
+  const programmeStore = await store.store(project.id), saved = await programmeStore.read();
+  const draft = { ...saved.draft!, units: [{ id: 'u1', title: 'Unit', hours: 1, period: '', activities: '', evidence: '', criterionIds: ['ca12', 'ca14'], contentIds: [] }] };
+  await programmeStore.save(draft, saved.revision);
+  const current = await programmeStore.read();
+  await fs.writeFile(programmeStore.filename, JSON.stringify({ ...current, reviewed: { programme: current.draft, reviewedAt: '2026-11-01T00:00:00.000Z' } }, null, 2));
+  assert.equal((await call('GET', `${collection}/${project.id}/migracion`)).status, 400); // still on the active version
+  await curricula.saveDraft(next, 2);
+  const to = activeCurriculum(await curricula.activate(3))!;
+  const preview = await call('GET', `${collection}/${project.id}/migracion`);
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.toVersionId, to.id);
+  assert.equal((await call('POST', `${collection}/${project.id}/migrar`, { versionId: to.id })).status, 400);
+  assert.equal((await call('POST', `${collection}/${project.id}/migrar`, { versionId: to.id, token: preview.body.token })).body.curriculumVersionId, to.id);
+  const state = (await call('GET', `${collection}/${project.id}`)).body;
+  assert.equal(state.curriculum.id, to.id);
+  assert.deepEqual(state.state.draft.units[0].criterionIds, ['new-ca12']);
+  const reviewed = await call('GET', `${collection}/${project.id}/exportar?format=md&reviewed=true`);
+  assert.equal(reviewed.status, 200);
+  assert.match(reviewed.body, new RegExp(`Versión del currículo: ${from.id}`));
+  assert.match(reviewed.body, /Synthetic criterion removed later/);
+  const draftExport = await call('GET', `${collection}/${project.id}/exportar?format=md`);
+  assert.match(draftExport.body, new RegExp(`Versión del currículo: ${to.id}`));
 });
