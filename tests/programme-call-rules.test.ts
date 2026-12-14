@@ -23,6 +23,9 @@ test('call rules are bounded, consistent and cite known sources', () => {
     assert.throws(() => parseProgrammeCallRules({ ...rules, ...invalid }), undefined, JSON.stringify(invalid));
   }
   assert.throws(() => parseProgrammeCallRules(rules, new Set(['other'])), /fuente oficial/);
+  // Observed in the 2026-12 live run: the page-count note cites its source too.
+  const withNote = { ...rules, pageNotes: 'Sin portada ni anexos', sourceIds: { ...rules.sourceIds, pageNotes: ['s1'] } };
+  assert.deepEqual(parseProgrammeCallRules(withNote, new Set(['s1'])).sourceIds.pageNotes, ['s1']);
 });
 
 test('researched call rules need an official citation for the call and every value', () => {

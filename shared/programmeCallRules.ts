@@ -29,7 +29,7 @@ export interface ProgrammeCallRules {
   /** Other formal requirements that cannot be checked automatically. */
   other?: string[];
   /** Research source IDs per rule; a rule without sources was entered or changed by the teacher. */
-  sourceIds: Partial<Record<CallRuleField | 'call' | 'other', string[]>>;
+  sourceIds: Partial<Record<CallRuleField | 'call' | 'other' | 'pageNotes', string[]>>;
 }
 
 const NUMBERS: Partial<Record<CallRuleField, [number, number, boolean]>> = {
@@ -63,7 +63,7 @@ export function parseProgrammeCallRules(value: unknown, knownSourceIds?: Set<str
   if (!sources || typeof sources !== 'object' || Array.isArray(sources)) throw new Error('Fuentes de los requisitos no válidas.');
   for (const [field, ids] of Object.entries(sources as Record<string, unknown>)) {
     if (ids === undefined || ids === null) continue;
-    if (field !== 'call' && field !== 'other' && !Object.hasOwn(CALL_RULE_FIELDS, field)) throw new Error('Fuente asignada a un requisito desconocido.');
+    if (!['call', 'other', 'pageNotes'].includes(field) && !Object.hasOwn(CALL_RULE_FIELDS, field)) throw new Error('Fuente asignada a un requisito desconocido.');
     if (!Array.isArray(ids) || ids.length > 10 || ids.some(id => typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,79}$/.test(id))) throw new Error('Fuentes de los requisitos no válidas.');
     if (knownSourceIds && ids.some(id => !knownSourceIds.has(id))) throw new Error('Cada requisito de la convocatoria debe citar una fuente oficial de la investigación.');
     if (ids.length) rules.sourceIds[field as CallRuleField] = [...new Set(ids as string[])];

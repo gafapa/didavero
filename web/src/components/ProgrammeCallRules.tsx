@@ -25,7 +25,7 @@ export function ProgrammeCallRules({ programme, research, onChange, disabled }: 
   function update(field: CallRuleField | 'call' | 'other' | 'pageNotes', value: unknown) {
     const current = rules ?? { call: '', sourceIds: {} };
     const sourceIds = { ...current.sourceIds };
-    if (field !== 'pageNotes') delete sourceIds[field];
+    delete sourceIds[field];
     const next = { ...current, [field]: value, sourceIds } as Rules;
     if (value === undefined) delete (next as unknown as Record<string, unknown>)[field];
     set(next);
