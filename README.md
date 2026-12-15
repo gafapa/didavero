@@ -7,7 +7,7 @@ Repository: https://github.com/gafapa/didavero
 
 ## Current distributions
 
-The working tree is `0.7.0-beta.2`, a Didavero preview. The older public GitHub `v0.6.0` releases retain their Apuntes IA names and do not include all current curriculum/programme features. See the website download section and [release notes](docs/releases/0.7.0-beta.2.md) for exact versions, platform availability and checksums. No signed-installer or cross-platform runtime qualification is implied by a successful package build.
+The working tree is `0.7.0`, the first stable Didavero release. The older public GitHub `v0.6.0` releases retain their Apuntes IA names and do not include all current curriculum/programme features. See the website download section and [release notes](docs/releases/0.7.0.md) for exact versions, platform availability and checksums. No signed-installer or cross-platform runtime qualification is implied by a successful package build.
 
 ## Features
 
