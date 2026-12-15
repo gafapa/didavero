@@ -1,3 +1,4 @@
+import { programmeWordBudget } from '../../shared/programmePresentation';
 import { programmeUnitInstructions, programmeReferenceElements } from '../../shared/programmeUnits';
 import { ProgrammeUnitHelpStore, parseUnitProposal } from '../programmeUnitHelp';
 import fs from 'node:fs/promises';
@@ -130,6 +131,7 @@ export class ProgrammeFlow extends FlujoExamenes {
     if (!research?.outline.length) throw new ErrorUsuario('Investiga primero la estructura de esta programación.');
     draft = applyProgrammeResearch(draft, research, researchState.revision);
     const context = research ? await this.programmePlanningContext(subjectId, projectId, purpose) : undefined;
+    const wordBudget = programmeWordBudget(draft.presentation);
     const sourceContext = await this.programmeSourceContext(subjectId, `${instructions.slice(0, 500)} ${curriculum.profile.subject} ${draft.title} ${draft.units.map(unit => unit.title).join(' ')} metodología evaluación recursos actividades`);
     return this.lanzar({ agente: 'arquitecto', asignatura: subjectId, titulo: `Elaborar ${draft.title}: ${PROGRAMME_PURPOSES[purpose]}`, paso: 'programacion', ref: `${projectId}:${purpose}`,
       web: false, ...sourceContext, esfuerzo: 'medium', indicaciones: instructions,
@@ -143,7 +145,7 @@ Conserva exactamente title, purpose, presentation y sections.context, incluso si
 Conserva curriculumVersionId y totalHours. Usa el mismo esquema JSON del borrador. Reparte exactamente las horas entre unidades secuenciadas y cubre todos los assessmentCriterion mediante sus IDs exactos en criterionIds. contentIds solo contiene IDs de knowledge o contentBlock. ${programmeUnitInstructions(curriculum)}
 Los identificadores mostrados en el currículo llevan el prefijo de su versión (${curriculum.id}/). En los arrays del JSON puedes usar el identificador local exacto sin ese prefijo; nunca sustituyas un ID por su código curricular ni uses IDs de otra versión.
 Cubre también TODOS los elementos knowledge del currículo mediante sus IDs exactos en contentIds de las unidades y de las actividades donde se trabajan. No basta con citar un bloque ni con desarrollar solo los criterios: comprueba localmente la unión de los IDs para no omitir contenidos o saberes.
-Respeta presentation.minUnits si está configurado. Conserva callRules sin cambios: son los requisitos de la convocatoria adoptados por el docente. Respeta su número de unidades (minUnits, maxUnits) y sus apartados obligatorios (requiredSections), que deben corresponder a apartados de la estructura investigada. Si hay un máximo de páginas, redacta de forma concisa y evita repetir el mismo texto en varios apartados; la paginación final se comprobará al exportar, nunca la des por certificada antes de generar el PDF.
+Respeta presentation.minUnits si está configurado. Conserva callRules sin cambios: son los requisitos de la convocatoria adoptados por el docente. Respeta su número de unidades (minUnits, maxUnits) y sus apartados obligatorios (requiredSections), que deben corresponder a apartados de la estructura investigada. Si hay un máximo de páginas, redacta de forma concisa y evita repetir el mismo texto en varios apartados${wordBudget ? ` (presupuesto orientativo: unas ${wordBudget} palabras en total, contando apartados, unidades y actividades)` : ''}; la paginación final se comprobará al exportar, nunca la des por certificada antes de generar el PDF.
 Conserva las decisiones explícitas del profesor y los datos de planificación de sections. Desarrolla solo los apartados investigados, identificando como propuestas las decisiones que dependan del centro. No inventes datos del grupo, del centro, fechas de calendario ni obligaciones legales. Evita datos personales del alumnado. No investigues de nuevo el currículo, no copies sus textos dentro de los campos de planificación y no crees otros archivos. No afirmes certificación de cumplimiento administrativo.
 Escribe SOLO el JSON completo en esta ruta ABSOLUTA exacta: ${path.resolve(this.almacen.dirAsignatura(subjectId), output)}. No calcules otra ruta ni modifiques la programación guardada o los documentos.
 

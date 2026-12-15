@@ -23,3 +23,14 @@ export function parseProgrammePresentation(value: unknown): ProgrammePresentatio
     ...(input.includeTableOfContents === undefined ? {} : { includeTableOfContents: input.includeTableOfContents }),
     ...(input.maxPages === undefined ? {} : { maxPages: input.maxPages }), ...(input.minUnits === undefined ? {} : { minUnits: input.minUnits }) };
 }
+
+/**
+ * Approximate words that fit within the page limit. Calibrated on a 2026-12 live run: about 300 words per A4 page at
+ * 12 pt with double spacing and 2.5 cm margins, including headings, lists and compact unit tables. Guidance only: the
+ * PDF export counts the real pages.
+ */
+export function programmeWordBudget(settings?: ProgrammePresentation): number | undefined {
+  if (!settings?.maxPages) return undefined;
+  const perPage = 600 * (12 / settings.fontSizePt) ** 2 / settings.lineSpacing;
+  return Math.round(settings.maxPages * perPage * 0.85 / 100) * 100;
+}

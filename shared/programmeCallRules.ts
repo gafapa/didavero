@@ -121,7 +121,8 @@ export function presentationForCallRules(rules: ProgrammeCallRules, current: Pro
     const available = PROGRAMME_FONTS.find(font => rules.fonts!.some(allowed => allowed.toLowerCase() === font.toLowerCase()));
     if (available) next.fontFamily = available;
   }
-  if (rules.maxPages !== undefined) next.maxPages = next.maxPages ? Math.min(next.maxPages, rules.maxPages) : rules.maxPages;
+  // A page limit needs codes in the units and the curriculum texts once, in an appendix.
+  if (rules.maxPages !== undefined) { next.maxPages = next.maxPages ? Math.min(next.maxPages, rules.maxPages) : rules.maxPages; next.compactReferences = true; }
   if (rules.minUnits !== undefined) next.minUnits = Math.max(next.minUnits ?? 0, rules.minUnits);
   return next;
 }

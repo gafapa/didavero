@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { callRuleIssues, parseProgrammeCallRules, presentationForCallRules, type ProgrammeCallRules } from '../shared/programmeCallRules';
-import { defaultProgrammePresentation, parseProgrammePresentation } from '../shared/programmePresentation';
+import { defaultProgrammePresentation, parseProgrammePresentation, programmeWordBudget } from '../shared/programmePresentation';
 import { applyProgrammeResearch, emptyProgramme, programmeIssues, programmeMarkdown } from '../shared/teachingProgramme';
 import type { ProgrammeResearch } from '../shared/programmeResearch';
 import type { CurriculumVersion } from '../shared/curriculum';
@@ -69,4 +69,14 @@ test('opposition programmes adopt researched rules once, keep teacher correction
   assert.match(markdown, /## Requisitos de la convocatoria/);
   assert.match(markdown, /Máximo de páginas: 55 \[indicado por el docente\]/);
   assert.match(markdown, /Tamaño mínimo de letra \(pt\): 12 \[s1\]/);
+});
+
+test('a page limit compacts curriculum references and gives the author a word budget', () => {
+  const presentation = presentationForCallRules({ call: 'Synthetic call', maxPages: 60, minLineSpacing: 2, sourceIds: {} }, defaultProgrammePresentation());
+  assert.equal(presentation.compactReferences, true);
+  assert.equal(presentation.maxPages, 60);
+  // Calibrated on the 2026-12 live run: Arial 12 pt, double spacing.
+  assert.equal(programmeWordBudget(presentation), 15300);
+  assert.equal(programmeWordBudget(defaultProgrammePresentation()), undefined);
+  assert.equal(presentationForCallRules({ call: 'No limit', sourceIds: {} }, defaultProgrammePresentation()).compactReferences, undefined);
 });
