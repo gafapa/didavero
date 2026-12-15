@@ -13,13 +13,13 @@
     "country": "Germany",
     "technicalLogRetention": "30 daily rotations; current log until next rotation"
   },
-  "version": "0.7.0-beta.2",
-  "updated": "2026-11-03",
+  "version": "0.7.0",
+  "updated": "2026-12-15",
   "repository": "https://github.com/gafapa/didavero",
   "previewDownload": {
-    "path": "/downloads/Didavero-0.7.0-beta.2-portable.exe",
-    "url": "https://github.com/gafapa/didavero/releases/download/v0.7.0-beta.2/Didavero-portable.exe",
-    "size": 169366717,
-    "sha256": "e85bc80ef1ad579b845b3ecf313db6d6f17ffe918cf485b0998e43779f480fe6"
+    "path": "/downloads/Didavero-0.7.0-portable.exe",
+    "url": "https://github.com/gafapa/didavero/releases/download/v0.7.0/Didavero-portable.exe",
+    "size": 169638757,
+    "sha256": "db694e1f81234ffca0ffeb03b19d5a7eee296643bad5bf47af4d71c65115a3c5"
   }
 }
